@@ -1,0 +1,31 @@
+# Sensitive files - do not commit to repository
+.env
+.env.local
+.env.production
+.env.development
+
+# Credentials folder (contains sensitive API keys and service accounts)
+credential/
+credentials/
+
+# API Keys
+config.js
+
+# Node modules
+node_modules/
+
+# Build files
+dist/
+build/
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# IDE files
+.vscode/
+.idea/
+
+# Logs
+*.log
+logs/

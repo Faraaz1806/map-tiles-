@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Satellite Map with Polygon Tools</title>
+    
+    <!-- Cesium CSS and JS -->
+    <script src="https://cesium.com/downloads/cesiumjs/releases/1.95/Build/Cesium/Cesium.js"></script>
+    <link href="https://cesium.com/downloads/cesiumjs/releases/1.95/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #000;
+            color: #fff;
+            overflow: hidden;
+        }
+
+        #cesiumContainer {
+            width: 100%;
+            height: 100vh;
+        }
+
+        /* Control Panel */
+        .control-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: #fff;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            min-width: 280px;
+            max-width: 320px;
+            z-index: 1000;
+        }
+
+        .control-panel h2 {
+            color: #000;
+            font-size: 18px;
+            margin-bottom: 16px;
+            font-weight: 600;
+        }
+
+        .control-section {
+            margin-bottom: 20px;
+        }
+
+        .control-section:last-child {
+            margin-bottom: 0;
+        }
+
+        .control-section label {
+            display: block;
+            color: #333;
+            font-size: 13px;
+            font-weight: 500;
+            margin-bottom: 8px;
+        }
+
+        .control-section select {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            background: #fff;
+            color: #000;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            background: #000;
+            color: #fff;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 500;
+            transition: all 0.2s;
+            flex: 1;
+            min-width: 80px;
+        }
+
+        button:hover {
+            background: #333;
+            transform: translateY(-1px);
+        }
+
+        button.active {
+            background: #e74c3c;
+        }
+
+        button.draw-mode {
+            background: #27ae60;
+        }
+
+        button.draw-mode.active {
+            background: #e74c3c;
+        }
+
+        /* Coordinate Display */
+        .coordinate-display {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(255, 255, 255, 0.95);
+            color: #000;
+            padding: 12px 16px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+            z-index: 1000;
+        }
+
+        .coordinate-display div {
+            margin-bottom: 4px;
+        }
+
+        .coordinate-display div:last-child {
+            margin-bottom: 0;
+        }
+
+        /* Info Panel */
+        .info-panel {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.95);
+            color: #000;
+            padding: 16px;
+            border-radius: 4px;
+            max-width: 280px;
+            font-size: 12px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+            z-index: 1000;
+        }
+
+        .info-panel h3 {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .info-panel p {
+            line-height: 1.5;
+            color: #666;
+        }
+
+        /* Polygon List */
+        .polygon-list {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.95);
+            color: #000;
+            padding: 16px;
+            border-radius: 4px;
+            max-width: 280px;
+            max-height: 400px;
+            overflow-y: auto;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+            z-index: 1000;
+        }
+
+        .polygon-list h3 {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: #000;
+        }
+
+        .polygon-item {
+            padding: 10px;
+            margin-bottom: 8px;
+            background: #f8f9fa;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .polygon-item:hover {
+            background: #e9ecef;
+            transform: translateY(-1px);
+        }
+
+        .polygon-item.active {
+            background: #007bff;
+            color: #fff;
+        }
+
+        .polygon-item h4 {
+            font-size: 13px;
+            margin-bottom: 4px;
+        }
+
+        .polygon-item p {
+            font-size: 11px;
+            color: #666;
+            margin: 2px 0;
+        }
+
+        .polygon-item.active p {
+            color: #ccc;
+        }
+
+        @media (max-width: 768px) {
+            .control-panel,
+            .info-panel,
+            .polygon-list {
+                max-width: calc(100% - 40px);
+            }
+
+            .polygon-list {
+                bottom: auto;
+                top: 20px;
+                right: 20px;
+                left: auto;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="cesiumContainer"></div>
+
+    <!-- Control Panel -->
+    <div class="control-panel">
+        <h2>Map Controls</h2>
+        
+        <div class="control-section">
+            <label>Imagery Source</label>
+            <select id="imagery-select" onchange="changeImageryProvider()">
+                <option value="esri">ESRI World Imagery</option>
+                <option value="google" selected>Google Satellite</option>
+                <option value="osm">OpenStreetMap</option>
+            </select>
+        </div>
+
+        <div class="control-section">
+            <label>View Controls</label>
+            <div class="button-group">
+                <button onclick="zoomIn()">Zoom In</button>
+                <button onclick="zoomOut()">Zoom Out</button>
+            </div>
+            <div class="button-group" style="margin-top: 8px;">
+                <button onclick="resetView()">Reset View</button>
+                <button onclick="toggleFullscreen()">Fullscreen</button>
+            </div>
+        </div>
+
+        <div class="control-section">
+            <label>Polygon Tools</label>
+            <div class="button-group">
+                <button id="draw-polygon" class="draw-mode" onclick="toggleDrawMode()">Draw Polygon</button>
+                <button onclick="clearAllPolygons()">Clear All</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Coordinate Display -->
+    <div class="coordinate-display">
+        <div><strong>Lat:</strong> <span id="lat-value">22.0000°N</span></div>
+        <div><strong>Lon:</strong> <span id="lon-value">89.5000°E</span></div>
+        <div><strong>Zoom:</strong> <span id="zoom-value">8</span></div>
+    </div>
+
+    <!-- Info Panel -->
+    <div class="info-panel">
+        <h3>Satellite Viewer</h3>
+        <p>Use the controls to navigate the map. Click "Draw Polygon" to start drawing custom areas. Right-click to finish drawing a polygon.</p>
+    </div>
+
+    <!-- Polygon List -->
+    <div class="polygon-list">
+        <h3>Regions</h3>
+        <div class="polygon-item" onclick="flyToPolygon1()">
+            <h4>Mangrove Area 1</h4>
+            <p>India</p>
+            <p>21.9°N, 89.5°E</p>
+        </div>
+        <div class="polygon-item active" onclick="flyToPolygon2()">
+            <h4> Area 2</h4>
+            <p>India</p>
+            <p>20.8°N, 73.7°E</p>
+        </div>
+    </div>
+
+    <script>
+        console.log('Starting Satellite Map Viewer with Polygon Support...');
+        
+        // Set Cesium token
+        Cesium.Ion.defaultAccessToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI1YmM5MTk5ZS0yZTI2LTQzOWMtODczZi04YmM4OGVhNTQyMzUiLCJpZCI6MjM3OTI3LCJpYXQiOjE3Mjg2NjA5NzJ9.Pt5WKMfr2xgHZJW7wTRWxtF2wOzAHJFmDh6Z8i_5PLs';
+        
+        // Create viewer with Google satellite imagery as default
+        const viewer = new Cesium.Viewer('cesiumContainer', {
+            imageryProvider: new Cesium.UrlTemplateImageryProvider({
+                url: 'https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}',
+                maximumLevel: 20
+            }),
+            baseLayerPicker: false,
+            geocoder: false,
+            homeButton: false,
+            sceneModePicker: false,
+            navigationHelpButton: false,
+            animation: false,
+            timeline: false,
+            fullscreenButton: false,
+            vrButton: false
+        });
+        
+        // Set initial view to Coastal Area 2 (red polygon)
+        viewer.camera.setView({
+            destination: Cesium.Cartesian3.fromDegrees(73.65, 20.75, 100000)
+        });
+        
+        // Polygon management
+        let drawMode = false;
+        let drawingPoints = [];
+        let polygonEntities = [];
+        let polygonCounter = 0;
+        
+        // Add first polygon (bottom area)
+        const polygon1 = viewer.entities.add({
+            name: 'Mangrove Area 1',
+            polygon: {
+                hierarchy: Cesium.Cartesian3.fromDegreesArray([
+                    89.46, 21.90,  // Southwest
+                    89.52, 21.90,  // Southeast  
+                    89.52, 21.95,  // Northeast
+                    89.46, 21.95   // Northwest
+                ]),
+                material: Cesium.Color.TRANSPARENT,
+                outline: true,
+                outlineColor: Cesium.Color.BLUE,
+                outlineWidth: 3,
+                height: 0
+            },
+            properties: {
+                location: 'India',
+                area: 'Small Mangrove',
+                type: 'Mangrove Forest'
+            }
+        });
+        
+        // Add second polygon at specified coordinates (20.7520°N, 73.6523°E)
+        const polygon2 = viewer.entities.add({
+            name: 'Coastal Area 2',
+            polygon: {
+                hierarchy: Cesium.Cartesian3.fromDegreesArray([
+                    73.62, 20.72,  // Southwest
+                    73.68, 20.72,  // Southeast  
+                    73.68, 20.78,  // Northeast
+                    73.62, 20.78   // Northwest
+                ]),
+                material: Cesium.Color.TRANSPARENT,
+                outline: true,
+                outlineColor: Cesium.Color.RED,
+                outlineWidth: 3,
+                height: 0
+            },
+            properties: {
+                location: 'India',
+                area: ' Region',
+                type: 'Area'
+            }
+        });
+        
+        polygonEntities.push(polygon1);
+        polygonEntities.push(polygon2);
+        
+        // Function to change imagery provider
+        function changeImageryProvider() {
+            const select = document.getElementById('imagery-select');
+            const value = select.value;
+            
+            console.log('Switching to:', value);
+            viewer.imageryLayers.removeAll();
+            
+            switch(value) {
+                case 'esri':
+                    viewer.imageryLayers.addImageryProvider(
+                        new Cesium.ArcGisMapServerImageryProvider({
+                            url: 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer'
+                        })
+                    );
+                    break;
+                case 'google':
+                    viewer.imageryLayers.addImageryProvider(
+                        new Cesium.UrlTemplateImageryProvider({
+                            url: 'https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}',
+                            maximumLevel: 20
+                        })
+                    );
+                    break;
+                case 'osm':
+                    viewer.imageryLayers.addImageryProvider(
+                        new Cesium.OpenStreetMapImageryProvider({
+                            url: 'https://a.tile.openstreetmap.org/'
+                        })
+                    );
+                    break;
+            }
+        }
+        
+        // Polygon drawing functionality
+        let handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
+        
+        function toggleDrawMode() {
+            drawMode = !drawMode;
+            const drawButton = document.getElementById('draw-polygon');
+            
+            if (drawMode) {
+                drawButton.textContent = 'Stop Drawing';
+                drawButton.classList.add('active');
+                viewer.cesiumWidget.canvas.style.cursor = 'crosshair';
+                startDrawing();
+            } else {
+                drawButton.textContent = 'Draw Polygon';
+                drawButton.classList.remove('active');
+                viewer.cesiumWidget.canvas.style.cursor = 'default';
+                stopDrawing();
+            }
+        }
+        
+        function startDrawing() {
+            drawingPoints = [];
+            
+            handler.setInputAction(function(event) {
+                if (!drawMode) return;
+                
+                const pickedPosition = viewer.camera.pickEllipsoid(event.position, viewer.scene.globe.ellipsoid);
+                if (pickedPosition) {
+                    drawingPoints.push(pickedPosition);
+                    
+                    // Add point marker
+                    viewer.entities.add({
+                        position: pickedPosition,
+                        point: {
+                            pixelSize: 8,
+                            color: Cesium.Color.YELLOW,
+                            outlineColor: Cesium.Color.BLACK,
+                            outlineWidth: 2
+                        },
+                        label: {
+                            text: drawingPoints.length.toString(),
+                            font: '12pt sans-serif',
+                            fillColor: Cesium.Color.WHITE,
+                            outlineColor: Cesium.Color.BLACK,
+                            outlineWidth: 2,
+                            pixelOffset: new Cesium.Cartesian2(0, -40)
+                        }
+                    });
+                    
+                    console.log('Point added:', drawingPoints.length);
+                }
+            }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
+            
+            // Right click to finish polygon
+            handler.setInputAction(function(event) {
+                if (!drawMode || drawingPoints.length < 3) return;
+                
+                finishPolygon();
+            }, Cesium.ScreenSpaceEventType.RIGHT_CLICK);
+        }
+        
+        function stopDrawing() {
+            handler.removeInputAction(Cesium.ScreenSpaceEventType.LEFT_CLICK);
+            handler.removeInputAction(Cesium.ScreenSpaceEventType.RIGHT_CLICK);
+        }
+        
+        function finishPolygon() {
+            if (drawingPoints.length < 3) return;
+            
+            // Remove point markers
+            viewer.entities.removeAll(entity => entity.point);
+            
+            polygonCounter++;
+            
+            // Create polygon
+            const polygon = viewer.entities.add({
+                name: `Custom Polygon ${polygonCounter}`,
+                polygon: {
+                    hierarchy: drawingPoints,
+                    material: Cesium.Color.BLUE.withAlpha(0.4),
+                    outline: true,
+                    outlineColor: Cesium.Color.BLUE,
+                    height: 0
+                },
+                properties: {
+                    location: 'area',
+                    area: 'User Defined',
+                    type: 'User Drawn'
+                }
+            });
+            
+            polygonEntities.push(polygon);
+            drawingPoints = [];
+            toggleDrawMode(); // Exit draw mode
+            
+            addPolygonToList(polygon);
+            console.log('Polygon created successfully:', polygon.name);
+        }
+        
+        function addPolygonToList(polygon) {
+            const polygonList = document.querySelector('.polygon-list');
+            
+            const item = document.createElement('div');
+            item.className = 'polygon-item';
+            item.innerHTML = `
+                <h4>${polygon.name}</h4>
+                <p>${polygon.properties.location.getValue()}</p>
+                <p>Custom Area</p>
+            `;
+            
+            item.addEventListener('click', () => {
+                // Remove active class from all items
+                document.querySelectorAll('.polygon-item').forEach(i => i.classList.remove('active'));
+                item.classList.add('active');
+                
+                // Fly to polygon
+                viewer.flyTo(polygon);
+                viewer.selectedEntity = polygon;
+            });
+            
+            polygonList.appendChild(item);
+        }
+        
+        function clearAllPolygons() {
+            // Remove all polygons except Sundarbans
+            polygonEntities = polygonEntities.filter(entity => entity.name === 'Sundarbans Mangrove');
+            
+            viewer.entities.removeAll(entity => 
+                entity.polygon && entity.name !== 'Sundarbans Mangrove'
+            );
+            
+            // Remove custom polygon items from list
+            const customItems = document.querySelectorAll('.polygon-item:not(.active)');
+            customItems.forEach(item => {
+                if (!item.textContent.includes('Sundarbans')) {
+                    item.remove();
+                }
+            });
+            
+            polygonCounter = 0;
+            console.log('All custom polygons cleared');
+        }
+        
+        // Map control functions
+        function zoomIn() {
+            viewer.camera.zoomIn(viewer.camera.positionCartographic.height * 0.5);
+            updateDisplayValues();
+        }
+        
+        function zoomOut() {
+            viewer.camera.zoomOut(viewer.camera.positionCartographic.height * 0.5);
+            updateDisplayValues();
+        }
+        
+        function resetView() {
+            viewer.camera.flyTo({
+                destination: Cesium.Cartesian3.fromDegrees(89.5, 22.0, 200000),
+                duration: 2.0
+            });
+        }
+        
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen();
+            } else {
+                document.exitFullscreen();
+            }
+        }
+        
+        function flyToPolygon1() {
+            // Remove active class from all items
+            document.querySelectorAll('.polygon-item').forEach(i => i.classList.remove('active'));
+            
+            // Add active class to first polygon item
+            document.querySelectorAll('.polygon-item')[0].classList.add('active');
+            
+            viewer.camera.flyTo({
+                destination: Cesium.Cartesian3.fromDegrees(89.49, 21.925, 50000),
+                duration: 2.0
+            });
+            viewer.selectedEntity = polygon1;
+        }
+        
+        function flyToPolygon2() {
+            // Remove active class from all items
+            document.querySelectorAll('.polygon-item').forEach(i => i.classList.remove('active'));
+            
+            // Add active class to second polygon item
+            document.querySelectorAll('.polygon-item')[1].classList.add('active');
+            
+            viewer.camera.flyTo({
+                destination: Cesium.Cartesian3.fromDegrees(73.65, 20.75, 50000),
+                duration: 2.0
+            });
+            viewer.selectedEntity = polygon2;
+        }
+        
+        // Update coordinate display
+        function updateDisplayValues() {
+            const center = viewer.camera.positionCartographic;
+            const lat = Cesium.Math.toDegrees(center.latitude);
+            const lon = Cesium.Math.toDegrees(center.longitude);
+            const height = center.height;
+            
+            document.getElementById('lat-value').textContent = lat.toFixed(4) + '°N';
+            document.getElementById('lon-value').textContent = lon.toFixed(4) + '°E';
+            
+            // Approximate zoom level
+            const zoom = Math.round(Math.log2(40075016.686 * Math.cos(center.latitude) / height));
+            document.getElementById('zoom-value').textContent = Math.max(1, Math.min(20, zoom));
+        }
+        
+        // Update display values on camera move
+        viewer.camera.moveEnd.addEventListener(updateDisplayValues);
+        
+        // Click handler for polygon selection
+        viewer.selectedEntityChanged.addEventListener((entity) => {
+            if (entity && entity.polygon) {
+                console.log('Polygon selected:', entity.name);
+                
+                // Update polygon list active state
+                document.querySelectorAll('.polygon-item').forEach(item => {
+                    item.classList.remove('active');
+                    if (item.textContent.includes(entity.name)) {
+                        item.classList.add('active');
+                    }
+                });
+            }
+        });
+        
+        console.log('Satellite map with polygon support loaded successfully!');
+        updateDisplayValues();
+    </script>
+</body>
+</html>
